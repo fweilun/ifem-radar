@@ -1,6 +1,6 @@
+#![allow(unused)]
+
 use axum::extract::Multipart;
-use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 use std::collections::HashMap;
 
 pub enum InvestigationStatus {
@@ -35,6 +35,6 @@ impl InvestigationData {
                 texts.insert(name, field.text().await.unwrap());
             }
         }
-        return InvestigationData::new(0, texts, images);
+        InvestigationData::new(0, texts, images)
     }
 }

@@ -1,3 +1,5 @@
+#![allow(unused)]
+
 use anyhow::Error as AnyError; // anyhow::Error
 use std::sync::Arc;
 use thiserror::Error;

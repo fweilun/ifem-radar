@@ -1,3 +1,5 @@
+#![allow(unused)]
+
 use async_trait::async_trait;
 use axum::{extract::Multipart, http::StatusCode};
 use sqlx::{Error as SqlxError, PgPool};

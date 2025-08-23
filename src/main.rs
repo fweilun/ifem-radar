@@ -1,7 +1,5 @@
-mod database;
 mod models;
 mod repositories;
-
 use async_trait::async_trait;
 use axum::{
     Router,
@@ -9,12 +7,9 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
-use database::DatabaseManager;
-use models::InvestigationData;
 use repositories::{Company, CompanyRepo, Insertable};
 use serde_json::Value;
 use sqlx::PgPool;
-use std::collections::HashMap;
 
 pub struct CrudRequest {
     pub table: String,
@@ -23,7 +18,7 @@ pub struct CrudRequest {
     pub data: Option<Value>,
 }
 
-#[async_trait::async_trait]
+#[async_trait]
 pub trait UploadApplier {
     async fn apply_upload(
         &self,
@@ -44,23 +39,12 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(|| async { "Hello, World!" }))
-        .route("/upload", post(upload))
         .route("/insert", post(handle_insert))
         .with_state(pool);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
     println!("Server listening on http://0.0.0.0:3000"); // 啟動訊息
     axum::serve(listener, app).await.unwrap();
-}
-
-async fn upload(payload: Multipart) {
-    let mut manager = DatabaseManager::new();
-    manager.connect().await.expect("Connection error");
-    let investigation_data = InvestigationData::from_multipart(payload).await;
-    manager
-        .insert(investigation_data)
-        .await
-        .expect("Insertion error");
 }
 
 async fn handle_insert(

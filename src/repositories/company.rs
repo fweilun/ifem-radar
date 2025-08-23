@@ -1,4 +1,3 @@
-use super::base::FromMultipart;
 use crate::impl_crud_for;
 use axum::{extract::Multipart, http::StatusCode};
 use serde::{Deserialize, Serialize};
