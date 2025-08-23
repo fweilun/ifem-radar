@@ -14,5 +14,7 @@ tokio-postgres = "0.7"
 thiserror = "2.0.16"
 tokio = { version = "1.47.1", features = ["full"] }
 tower-http = "0.6.6"
-
-
+sea-orm = { version = "1.1.14", features = ["sqlx-postgres", "runtime-tokio-rustls"] }
+sqlx = "0.8.6"
+serde_json = "1.0.143"
+async-trait = "0.1.89"

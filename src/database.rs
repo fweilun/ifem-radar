@@ -1,17 +1,16 @@
 use core::panic;
-use crate::data_utils::{DataPack, ProgressStage};
+use crate::models::{InvestigationData, InvestigationStatus};
 use aws_config::imds::client;
 use axum::extract::connect_info::Connected;
-// use postgres::{error, Client, Error, NoTls};
 use tokio_postgres::{NoTls, Client, Error};
 
-const TABLE_NAME: &str = "investigate";
+const INVESTIGATION_TABLE: &str = "investigate";
 
 async fn create_database() -> Result<(),Error>{
     let (client, _) = tokio_postgres::connect("host=localhost user=postgres", NoTls).await.expect("Connection error");
     let query = format!(
         r#"
-        CREATE TABLE IF NOT EXISTS {TABLE_NAME} (
+        CREATE TABLE IF NOT EXISTS {INVESTIGATION_TABLE} (
             id         SERIAL PRIMARY KEY,
             text       TEXT,
             image_url  TEXT
@@ -24,17 +23,17 @@ async fn create_database() -> Result<(),Error>{
                 text       TEXT,
                 image_url  TEXT
             );
-            ", &[&(TABLE_NAME)]).await{
+            ", &[&(INVESTIGATION_TABLE)]).await{
         Ok(_) => Ok(()),
         Err(e) => Err(e),
     }
 }
 
-pub struct PsqlManager {
+pub struct DatabaseManager {
     client: Option<Client>,
 }
 
-impl PsqlManager {
+impl DatabaseManager {
     pub fn new() -> Self {
         Self { client: None }
     }
@@ -55,27 +54,21 @@ impl PsqlManager {
                 text TEXT,
                 image_url TEXT
             );",
-            TABLE_NAME
+            INVESTIGATION_TABLE
         );
         let client = self.client.as_mut().expect("Client not connected");
         client.execute(&query, &[]).await
     }
 
-    pub async fn insert(&mut self, datapack: DataPack) -> Result<u64, Error> {
-        let sql = format!("INSERT INTO {TABLE_NAME} (text, image_url) VALUES ($1, $2);");
-        let text = datapack.texts.iter().next().unwrap().1;
-        let imageurl = datapack.images.iter().next().unwrap().1;
-        println!("{text}");
-        println!("{imageurl}");
+    pub async fn insert(&mut self, investigation_data: InvestigationData) -> Result<u64, Error> {
+        let sql = format!("INSERT INTO {INVESTIGATION_TABLE} (text, image_url) VALUES ($1, $2);");
+        let text = investigation_data.texts.iter().next().unwrap().1;
+        let image_url = investigation_data.images.iter().next().unwrap().1;
         self.client.as_mut().unwrap().execute(&sql, 
-            &[text, imageurl]
+            &[text, image_url]
         ).await
     }
 }
-
-
-
-
 
 #[cfg(test)]
 mod tests {
@@ -83,14 +76,14 @@ mod tests {
 
     use super::*;
     #[tokio::test]
-    async fn test_tablebase_basic_operations() {
-        let mut manager = PsqlManager::new();
+    async fn test_database_basic_operations() {
+        let mut manager = DatabaseManager::new();
         manager.connect().await.expect("Connection error");
         manager.init_database().await.expect("Init database error");
         let mut texts = HashMap::new();
         let mut images = HashMap::new();
         texts.insert("testkey".to_string(), "testvalue".to_string());
         images.insert("testkey2".to_string(), "testvalue2".to_string());
-        manager.insert(DataPack::new(123,texts,images)).await.expect("Insert error");
+        manager.insert(InvestigationData::new(123,texts,images)).await.expect("Insert error");
     }
 }

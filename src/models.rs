@@ -1,22 +1,24 @@
 use std::collections::HashMap;
 use axum::extract::Multipart;
+use sqlx::FromRow;
+use serde::{Serialize, Deserialize};
 
-pub enum ProgressStage {
+pub enum InvestigationStatus {
     Default,
 }
 
-pub struct DataPack {
+pub struct InvestigationData {
     pub(crate) id: usize,
-    pub(crate) stage: ProgressStage,
+    pub(crate) status: InvestigationStatus,
     pub(crate) texts: HashMap<String, String>,
     pub(crate) images: HashMap<String, String>,
 }
 
-impl DataPack {
+impl InvestigationData {
     pub fn new(id:usize, texts: HashMap<String, String>, images: HashMap<String, String>) -> Self {
         Self {
             id,
-            stage: ProgressStage::Default,
+            status: InvestigationStatus::Default,
             texts,
             images,
         }
@@ -32,6 +34,6 @@ impl DataPack {
                 texts.insert(name, field.text().await.unwrap());
             }
         }
-        return DataPack::new(0,texts, images);
+        return InvestigationData::new(0,texts, images);
     }
 }
