@@ -4,14 +4,15 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+anyhow = "1.0.99"
 aws-config = "1.8.5"
 aws-sdk-s3 = "1.103.0"
 axum = { version = "0.8.4", features = ["multipart"] }
 postgres = "0.19.10"
 serde = { version = "1.0.219", features = ["derive"] }
+tokio-postgres = "0.7"
+thiserror = "2.0.16"
 tokio = { version = "1.47.1", features = ["full"] }
+tower-http = "0.6.6"
 
 
-[[bin]]
-name = "db"
-path = "src/db.rs"

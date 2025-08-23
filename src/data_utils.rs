@@ -1,20 +1,19 @@
 use std::collections::HashMap;
 use axum::extract::Multipart;
-use axum::body::Bytes;
 
-pub(crate) enum ProgressStage {
+pub enum ProgressStage {
     Default,
 }
 
-pub(crate) struct DataPack {
-    id: usize,
-    stage: ProgressStage,
-    texts: HashMap<String, String>,
-    images: HashMap<String, Bytes>,
+pub struct DataPack {
+    pub(crate) id: usize,
+    pub(crate) stage: ProgressStage,
+    pub(crate) texts: HashMap<String, String>,
+    pub(crate) images: HashMap<String, String>,
 }
 
 impl DataPack {
-    fn new(id:usize, texts: HashMap<String, String>, images: HashMap<String, Bytes>) -> Self {
+    pub fn new(id:usize, texts: HashMap<String, String>, images: HashMap<String, String>) -> Self {
         Self {
             id,
             stage: ProgressStage::Default,
@@ -28,7 +27,7 @@ impl DataPack {
         while let Some(field) = source.next_field().await.unwrap() {
             let name = field.name().unwrap().to_string();
             if name.contains("image"){
-                images.insert(name, field.bytes().await.unwrap());
+                images.insert(name, field.text().await.unwrap());
             }else { // currently, else stands for text
                 texts.insert(name, field.text().await.unwrap());
             }
