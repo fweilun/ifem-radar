@@ -1,5 +1,6 @@
 mod base;
 mod company;
-
+mod error;
+pub use base::{Deletable, Insertable, SelectAll, Updatable};
 pub use company::{Company, CompanyRepo};
-pub use base::{Insertable, Updatable, Deletable, SelectAll};
+pub use error::{ErrorStruct, RadarDatabaseError};

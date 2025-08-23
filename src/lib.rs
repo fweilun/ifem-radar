@@ -1,4 +1,4 @@
-mod models;
 mod database;
+mod models;
 mod repositories;
 use repositories::*;

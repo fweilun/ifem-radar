@@ -2,11 +2,16 @@ use std::{error::Error as StdError, fmt, fs::File, io, sync::Arc};
 use thiserror::Error;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ErrorStatus { Temporary, Permanent }
+pub enum ErrorStatus {
+    Temporary,
+    Permanent,
+}
 impl fmt::Display for ErrorStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self { ErrorStatus::Temporary => write!(f, "temporary"),
-                     ErrorStatus::Permanent => write!(f, "permanent") }
+        match self {
+            ErrorStatus::Temporary => write!(f, "temporary"),
+            ErrorStatus::Permanent => write!(f, "permanent"),
+        }
     }
 }
 
@@ -19,7 +24,9 @@ pub struct ErrorStruct {
 impl fmt::Display for ErrorStruct {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} ({})", self.message, self.status)?;
-        if let Some(src) = &self.source { write!(f, ", source: {}", src)?; }
+        if let Some(src) = &self.source {
+            write!(f, ", source: {}", src)?;
+        }
         Ok(())
     }
 }
@@ -30,7 +37,11 @@ impl StdError for ErrorStruct {
 }
 impl ErrorStruct {
     pub fn new(message: impl Into<String>, status: ErrorStatus) -> Self {
-        Self { message: message.into(), status, source: None }
+        Self {
+            message: message.into(),
+            status,
+            source: None,
+        }
     }
     pub fn with_source<E>(mut self, src: E) -> Self
     where

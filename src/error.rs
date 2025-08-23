@@ -1,0 +1,8 @@
+
+struct ErrorStruct {
+    
+}
+
+enum IfemRaderError {
+
+}

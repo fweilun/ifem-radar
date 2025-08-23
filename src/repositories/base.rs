@@ -1,5 +1,6 @@
 use async_trait::async_trait;
-use sqlx::{PgPool, Error as SqlxError};
+use axum::{extract::Multipart, http::StatusCode};
+use sqlx::{Error as SqlxError, PgPool};
 
 #[async_trait]
 pub trait Insertable {
@@ -12,8 +13,12 @@ pub trait Insertable {
 pub trait Updatable {
     type Id: Send + Sync;
     type UpdateModel: Send + Sync;
-    async fn update(&self, pool: &PgPool, input_idx: Self::Id, data: &Self::UpdateModel)
-        -> Result<u64, SqlxError>;
+    async fn update(
+        &self,
+        pool: &PgPool,
+        input_idx: Self::Id,
+        data: &Self::UpdateModel,
+    ) -> Result<u64, SqlxError>;
 }
 
 #[async_trait]
@@ -26,6 +31,13 @@ pub trait Deletable {
 pub trait SelectAll {
     type Model: Send + Sync;
     async fn select_all(&self, pool: &PgPool) -> Result<Vec<Self::Model>, SqlxError>;
+}
+
+#[async_trait]
+pub trait FromMultipart {
+    async fn from_multipart(payload: Multipart) -> Result<Self, StatusCode>
+    where
+        Self: Sized;
 }
 
 #[macro_export]
