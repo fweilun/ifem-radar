@@ -1,32 +1,88 @@
 mod models;
 mod repositories;
-use async_trait::async_trait;
+use std::collections::HashMap;
+
 use axum::{
     Router,
     extract::Multipart,
     http::StatusCode,
     routing::{get, post},
 };
-use repositories::{Company, CompanyRepo, Insertable};
-use serde_json::Value;
+use serde::Deserialize;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 
-pub struct CrudRequest {
-    pub table: String,
-    pub action: String,
-    pub id: String,
-    pub data: Option<Value>,
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub(crate) enum Action {
+    Insert,
+    Update,
+    Delete,
 }
 
-#[async_trait]
-pub trait UploadApplier {
-    async fn apply_upload(
-        &self,
-        pool: &sqlx::PgPool,
-        action: &str,
-        id: Option<i64>,
-        data: Option<&serde_json::Value>,
-    ) -> Result<serde_json::Value, sqlx::Error>;
+#[derive(Debug, Deserialize)]
+pub struct DbAction {
+    pub table: String,
+    pub action: Action,
+    pub data: HashMap<String, String>,
+    pub images: Option<Value>,
+}
+
+struct IfemRadarBackend;
+
+impl IfemRadarBackend {
+    fn new() -> Self {
+        Self
+    }
+
+    async fn from_multipart(payload: &mut Multipart) -> Result<DbAction, StatusCode> {
+        let mut data = HashMap::new();
+        while let Some(field) = payload
+            .next_field()
+            .await
+            .map_err(|_| StatusCode::BAD_REQUEST)?
+        {
+            let k = field.name().unwrap().to_string();
+            let v = field.text().await.map_err(|_| StatusCode::BAD_REQUEST)?;
+            data.insert(k, v);
+        }
+        let table = data
+            .get("table_name")
+            .ok_or(StatusCode::BAD_REQUEST)?
+            .clone();
+
+        Ok(DbAction {
+            table,
+            action: Action::Insert,
+            data,
+            images: Some(json!("")),
+        })
+    }
+
+    pub async fn send(pool: &PgPool, action: DbAction) -> Result<(), StatusCode> {
+        let keys: Vec<&str> = action.data.keys().map(|k| k.as_str()).collect();
+        let vals: Vec<String> = action
+            .data
+            .values()
+            .map(|v| v.as_str().to_string())
+            .collect();
+        if let Action::Insert = action.action {
+            let placeholders: Vec<String> = (1..=vals.len()).map(|i| format!("${i}")).collect();
+            let sql = format!(
+                "INSERT INTO {} ({}) VALUES ({});",
+                action.table,
+                keys.join(","),
+                placeholders.join(",")
+            );
+            println!("[SQL] {sql}");
+            let mut q = sqlx::query(&sql);
+            for v in vals {
+                q = q.bind(v);
+            }
+            q.execute(pool).await.map_err(|_| StatusCode::BAD_REQUEST)?;
+        }
+        Ok(())
+    }
 }
 
 #[tokio::main]
@@ -51,23 +107,8 @@ async fn handle_insert(
     axum::extract::State(pool): axum::extract::State<PgPool>,
     mut payload: Multipart,
 ) -> Result<axum::Json<serde_json::Value>, StatusCode> {
-    let company = Company::from_multipart(&mut payload)
-        .await
-        .expect("Company parse error");
-
-    if company.company_id.is_empty() {
-        return Err(StatusCode::BAD_REQUEST);
-    }
-    let repo = CompanyRepo;
-    let result = repo
-        .insert(&pool, &company)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let response = serde_json::json!({
-        "success": true,
-        "message": "Company created successfully",
-        "company_id": result
-    });
-    Ok(axum::Json(response))
+    let db_action = IfemRadarBackend::from_multipart(&mut payload).await?;
+    let result = IfemRadarBackend::send(&pool, db_action).await;
+    println!("[RESULT] {result:?}");
+    Err(StatusCode::BAD_GATEWAY)
 }
