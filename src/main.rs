@@ -1,4 +1,3 @@
-mod models;
 mod repositories;
 use std::collections::HashMap;
 
@@ -14,7 +13,7 @@ use sqlx::PgPool;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
-pub(crate) enum Action {
+pub enum Action {
     Insert,
     Update,
     Delete,
@@ -46,11 +45,7 @@ impl IfemRadarBackend {
             let v = field.text().await.map_err(|_| StatusCode::BAD_REQUEST)?;
             data.insert(k, v);
         }
-        let table = data
-            .get("table_name")
-            .ok_or(StatusCode::BAD_REQUEST)?
-            .clone();
-
+        let table = data.remove("table_name").ok_or(StatusCode::BAD_REQUEST)?;
         Ok(DbAction {
             table,
             action: Action::Insert,
@@ -79,7 +74,10 @@ impl IfemRadarBackend {
             for v in vals {
                 q = q.bind(v);
             }
-            q.execute(pool).await.map_err(|_| StatusCode::BAD_REQUEST)?;
+            q.execute(pool).await.map_err(|e| {
+                println!("{e}");
+                StatusCode::BAD_REQUEST
+            })?;
         }
         Ok(())
     }
