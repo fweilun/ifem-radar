@@ -17,7 +17,7 @@ pub async fn default_s3_client() -> S3Client {
     S3Client::from_conf(S3ConfigBuilder::from(&config).build())
 }
 
-pub async fn create_bucket(client: &S3Client, bucket: &str) -> Result<(), Error> {
+pub async fn ensure_bucket(client: &S3Client, bucket: &str) -> Result<(), Error> {
     let exists = client.head_bucket().bucket(bucket).send().await;
     if exists.is_ok() {
         println!("✅ Bucket already exists: {bucket}");
@@ -44,17 +44,25 @@ pub async fn upload_image(
     s3: &S3Client,
     bucket: String,
 ) -> Result<String, StatusCode> {
+    let bucket = bucket.replace('_', "-");
+    ensure_bucket(&s3, &bucket.clone()).await.map_err(|e| {
+        eprintln!("ensure bucket: {e:?}");
+        StatusCode::BAD_REQUEST
+    })?;
     let key = format!("{}-{}", field.key, Uuid::new_v4());
-
     s3.put_object()
         .bucket(bucket.clone())
         .key(&key)
         .body(ByteStream::from(field.content.to_vec()))
         .send()
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(|e| {
+            eprintln!("ERROR: {e:?}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
     let path = Some(format!("http://127.0.0.1:9000/{bucket}/{key}"));
+    println!("{path:?}");
     path.ok_or(StatusCode::BAD_REQUEST)
 }
 
@@ -79,18 +87,18 @@ pub async fn load_image(s3: &S3Client, bucket: String, key: String) -> Result<By
 #[cfg(test)]
 mod test {
     use super::*;
-    use crate::database::create_bucket;
+    use crate::database::ensure_bucket;
     use axum::body::Bytes;
     use std::fs;
 
     const BUCKET: &str = "test";
 
     #[tokio::test]
-    async fn test_create_bucket() {
+    async fn test_ensure_bucket() {
         dotenvy::from_filename(".env").unwrap();
         let config = aws_config::defaults(BehaviorVersion::latest()).load().await;
         let client = S3Client::from_conf(S3ConfigBuilder::from(&config).build());
-        create_bucket(&client, "test")
+        ensure_bucket(&client, "test")
             .await
             .expect("Create bucket fails");
     }

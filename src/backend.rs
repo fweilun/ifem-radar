@@ -24,7 +24,7 @@ pub struct DbAction {
 }
 
 fn should_upload(input: String) -> bool {
-    ["image", "img", "photo", "png", "jpg"]
+    ["manhole", "image", "img", "photo", "png", "jpg"]
         .iter()
         .any(|&keyword| input.contains(keyword))
 }
@@ -39,7 +39,6 @@ impl IfemRadarBackend {
         let config = aws_config::defaults(BehaviorVersion::latest()).load().await;
         let s3_client = S3Client::from_conf(S3ConfigBuilder::from(&config).build());
         let database_url = env::var("DATABASE_URL").expect(".env PSQL_DATABASE_URL not set");
-        println!("{database_url}");
         let psql_pool = PgPool::connect(&database_url)
             .await
             .expect("Failed to create pool");
@@ -58,7 +57,7 @@ impl IfemRadarBackend {
         {
             let k = field.name().unwrap().to_string();
 
-            let v = if should_upload(k.clone()) {
+            let v: String = if should_upload(k.clone()) {
                 let bucket = data
                     .get("table_name")
                     .ok_or(StatusCode::BAD_REQUEST)?
@@ -76,6 +75,7 @@ impl IfemRadarBackend {
             } else {
                 field.text().await.map_err(|_| StatusCode::BAD_REQUEST)?
             };
+            println!("{k}: {v}");
             data.insert(k, v);
         }
 
@@ -105,6 +105,7 @@ impl IfemRadarBackend {
             println!("[SQL] {sql}");
             let mut q = sqlx::query(&sql);
             for v in vals {
+                println!("{v}");
                 q = q.bind(v);
             }
             q.execute(&self.psql_pool).await.map_err(|e| {
