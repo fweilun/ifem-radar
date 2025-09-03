@@ -1,9 +1,10 @@
 use aws_config::BehaviorVersion;
 use aws_sdk_s3::Client as S3Client;
 use aws_sdk_s3::types::{BucketLocationConstraint, CreateBucketConfiguration};
-use aws_sdk_s3::{Error, config::Builder as S3ConfigBuilder, primitives::ByteStream};
+use aws_sdk_s3::{config::Builder as S3ConfigBuilder, primitives::ByteStream};
 use axum::body::Bytes;
 use axum::http::StatusCode;
+use tracing::{error, info};
 use uuid::Uuid;
 
 pub struct ImageStruct {
@@ -17,10 +18,10 @@ pub async fn default_s3_client() -> S3Client {
     S3Client::from_conf(S3ConfigBuilder::from(&config).build())
 }
 
-pub async fn ensure_bucket(client: &S3Client, bucket: &str) -> Result<(), Error> {
+pub async fn ensure_bucket(client: &S3Client, bucket: &str) -> Result<(), StatusCode> {
     let exists = client.head_bucket().bucket(bucket).send().await;
     if exists.is_ok() {
-        println!("✅ Bucket already exists: {bucket}");
+        info!("✅ Bucket already exists: {bucket}");
         return Ok(());
     }
 
@@ -33,9 +34,13 @@ pub async fn ensure_bucket(client: &S3Client, bucket: &str) -> Result<(), Error>
                 .build(),
         )
         .send()
-        .await?;
+        .await
+        .map_err(|e| {
+            error!("ensure creating bucket error: {e:?}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
-    println!("✅ Bucket created successfully: {bucket}");
+    info!("✅ Bucket created successfully: {bucket}");
     Ok(())
 }
 
@@ -45,8 +50,8 @@ pub async fn upload_image(
     bucket: String,
 ) -> Result<String, StatusCode> {
     let bucket = bucket.replace('_', "-");
-    ensure_bucket(&s3, &bucket.clone()).await.map_err(|e| {
-        eprintln!("ensure bucket: {e:?}");
+    ensure_bucket(s3, &bucket.clone()).await.map_err(|e| {
+        error!("{e:?}");
         StatusCode::BAD_REQUEST
     })?;
     let key = format!("{}-{}", field.key, Uuid::new_v4());
@@ -57,7 +62,7 @@ pub async fn upload_image(
         .send()
         .await
         .map_err(|e| {
-            eprintln!("ERROR: {e:?}");
+            error!("{e:?}");
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
@@ -73,13 +78,15 @@ pub async fn load_image(s3: &S3Client, bucket: String, key: String) -> Result<By
         .key(key)
         .send()
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(|e| {
+            error!("load image error: {e:?}");
+            StatusCode::NO_CONTENT
+        })?;
 
-    let data = resp
-        .body
-        .collect()
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let data = resp.body.collect().await.map_err(|e| {
+        error!("unknown error: {e:?}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
 
     Ok(data.into_bytes())
 }

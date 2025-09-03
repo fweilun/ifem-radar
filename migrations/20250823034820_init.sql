@@ -10,33 +10,35 @@ CREATE TABLE IF NOT EXISTS company (
     contact_email TEXT
 );
 
-CREATE TABLE IF NOT EXISTS pipe_mapping (
-    id TEXT PRIMARY KEY,
-    cross_pipe_id VARCHAR(30) NOT NULL,
-    single_pipe_id VARCHAR(30) NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS cross_pipe_info (
     id VARCHAR(30) PRIMARY KEY,
     road TEXT,
     manhole TEXT,
-    downstream_dist TEXT
+    downstream_dist TEXT,
+    image_ground TEXT,
+    image_wall TEXT,
+    image_cross_pipe TEXT
 );
 
 CREATE TABLE IF NOT EXISTS single_pipe_info (
-    id VARCHAR(30) PRIMARY KEY,
+    cross_pipe_id VARCHAR(30),
+    id VARCHAR(30),
+    amount VARCHAR(10),
     pipe_size TEXT,
     texture TEXT,
     details TEXT,
     image_url1 TEXT,
     image_url2 TEXT,
     image_url3 TEXT,
-    image_url4 TEXT
+    image_url4 TEXT,
+    PRIMARY KEY (cross_pipe_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS single_pipe_investigate (
-    id VARCHAR(30) PRIMARY KEY,
-    investigate_status TEXT NOT NULL,
+    cross_pipe_id VARCHAR(30),
+    id VARCHAR(30),
+    investigate_status VARCHAR(30) NOT NULL,
     image_url TEXT,
-    details TEXT
+    details TEXT,
+    PRIMARY KEY (cross_pipe_id, id, investigate_status)
 );
