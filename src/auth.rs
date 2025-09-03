@@ -18,7 +18,7 @@ pub async fn require_bearer(
     let token = header
         .strip_prefix("Bearer ")
         .ok_or(StatusCode::UNAUTHORIZED)?;
-    if token != "secret-banana-cat" {
+    if token != "secret-banana-cat" && token != "secret-pumpkin-elephant" {
         error!("auth token fail");
         return Err(StatusCode::UNAUTHORIZED);
     }

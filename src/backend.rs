@@ -1,10 +1,11 @@
-use crate::database::{ImageStruct, upload_image};
+use crate::database::{ImageStruct, load_image, upload_image};
 use aws_config::BehaviorVersion;
 use aws_sdk_s3::Client as S3Client;
 use aws_sdk_s3::config::Builder as S3ConfigBuilder;
-use axum::{extract::Multipart, http::StatusCode};
+use axum::{body::Bytes, extract::Multipart, http::StatusCode};
 use serde::Deserialize;
-use sqlx::{PgPool, Pool, Postgres};
+use serde_json::{Value, json};
+use sqlx::{Execute, PgPool, Pool, Postgres, QueryBuilder};
 use std::collections::HashMap;
 use std::env;
 use tracing::{error, info};
@@ -27,6 +28,20 @@ pub struct DbAction {
 fn should_upload(input: String) -> bool {
     input.contains("image")
 }
+
+#[derive(Deserialize)]
+pub struct ReadQuery {
+    pub table: String,
+    pub cross_pipe_id: Option<String>,
+    pub id: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct ImageQuery {
+    pub table: String,
+    pub uri: String,
+}
+
 pub struct IfemRadarBackend {
     psql_pool: Pool<Postgres>,
     s3_client: S3Client,
@@ -91,6 +106,44 @@ impl IfemRadarBackend {
         })
     }
 
+    pub async fn from_read_query(&self, query: ReadQuery) -> Result<Value, StatusCode> {
+        const ALLOWED: &[&str] = &[
+            "single_pipe_info",
+            "cross_pipe_info",
+            "single_pipe_investigate",
+        ];
+        if !ALLOWED.contains(&query.table.as_str()) {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+
+        let mut qb = QueryBuilder::<Postgres>::new(
+            "SELECT to_jsonb(t) \
+            FROM (SELECT * FROM ",
+        );
+        qb.push(query.table.as_str());
+        qb.push(" WHERE TRUE");
+
+        if let Some(ref x) = query.cross_pipe_id {
+            qb.push(" AND cross_pipe_id = ");
+            qb.push_bind(x);
+        }
+        if let Some(ref id) = query.id {
+            qb.push(" AND id = ");
+            qb.push_bind(id);
+        }
+        qb.push(") t;");
+
+        let query = qb.build_query_scalar();
+        tracing::info!("[SQL] {}", query.sql());
+
+        let rows: Vec<Value> = query.fetch_all(&self.psql_pool).await.map_err(|e| {
+            tracing::error!("read failed: {e:?}");
+            StatusCode::BAD_REQUEST
+        })?;
+
+        Ok(json!({ "status": "success", "data": rows }))
+    }
+
     pub async fn send(&self, action: DbAction) -> Result<(), StatusCode> {
         let keys: Vec<&str> = action.data.keys().map(|k| k.as_str()).collect();
         let vals: Vec<String> = action
@@ -117,5 +170,9 @@ impl IfemRadarBackend {
             })?;
         }
         Ok(())
+    }
+
+    pub async fn load_image(&self, query: ImageQuery) -> Result<Bytes, StatusCode> {
+        load_image(&self.s3_client, query.table, query.uri).await
     }
 }
